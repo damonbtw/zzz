@@ -1,0 +1,88 @@
+--// Damon is king
+-- Library (keep this line)
+local Lib = loadstring(dx9.Get("https://raw.githubusercontent.com/soupg/DXLibUI/main/main.lua"))()
+-- UI Window
+local Window = Lib:CreateWindow({Title = "Damon owns you - crossmyheart0551", Size = {0,0}, Resizable = false, ToggleKey = "[F5]", FooterMouseCoords = false })
+local Tab1 = Window:AddTab("Main")
+local Groupbox1 = Tab1:AddMiddleGroupbox("Dummy ESP")
+local espEnabled = Groupbox1:AddToggle({Default = true, Text = "ESP Enabled"}):OnChanged(function(value)
+    Lib:Notify(value and "Dummy ESP Enabled" or "Dummy ESP Disabled", 1)
+end)
+local tracerEnabled = Groupbox1:AddToggle({Default = true, Text = "Tracers Enabled"}):OnChanged(function(value)
+    Lib:Notify(value and "Tracers Enabled" or "Tracers Disabled", 1)
+end)
+local espColor = Groupbox1:AddColorPicker({Default = {255, 100, 100}, Text = "ESP Color"}).Value
+local distLimit = Groupbox1:AddSlider({Default = 5000, Text = "Distance Limit", Min = 0, Max = 10000, Rounding = 0}).Value
+--// Folder path - Workspace > WorldInfo > Live
+local NPC_folder = dx9.FindFirstChild(
+    dx9.FindFirstChild(
+        dx9.FindFirstChild(dx9.GetDatamodel(), "Workspace"),
+        "WorldInfo"
+    ),
+    "Live"
+)
+if not NPC_folder then
+    Lib:Notify("Live folder not found - check name/case", 3)
+    return
+end
+local Mouse = dx9.GetMouse()
+--// Distance func (unchanged)
+function GetDistanceFromPlayer(v)
+    local v1 = dx9.get_localplayer().Position
+    local v2 = v
+    local a = (v1.x - v2.x) * (v1.x - v2.x)
+    local b = (v1.y - v2.y) * (v1.y - v2.y)
+    local c = (v1.z - v2.z) * (v1.z - v2.z)
+    return math.floor(math.sqrt(a + b + c) + 0.5)
+end
+--// BoxESP func (kept original corner style, simplified)
+function BoxESP(params)
+    local target = params.Target
+    local box_color = espColor
+    if type(target) ~= "number" or dx9.GetChildren(target) == nil then return end
+    local hrp = dx9.FindFirstChild(target, "HumanoidRootPart")
+    if not hrp then return end
+    local torso = dx9.GetPosition(hrp)
+    if not torso then return end
+    local dist = GetDistanceFromPlayer(torso)
+    if dist > distLimit then return end
+    local HeadPosY = torso.y + 2.5
+    local LegPosY = torso.y - 3.5
+    local Top = dx9.WorldToScreen({torso.x, HeadPosY, torso.z})
+    local Bottom = dx9.WorldToScreen({torso.x, LegPosY, torso.z})
+    if not (Top and Bottom and Top.x > 0 and Top.y > 0) then return end
+    local height = Top.y - Bottom.y
+    local width = height / 2.4 -- adjusted for better fit
+    -- Corner box lines
+    local lines = {
+        {{Top.x + width + 2, Top.y}, {Top.x + (width/2) + 2, Top.y}},
+        {{Top.x + width + 2, Top.y}, {Top.x + width + 2, Top.y - (height/4)}},
+        {{Bottom.x - width, Top.y}, {Bottom.x - (width/2), Top.y}},
+        {{Bottom.x - width, Top.y}, {Bottom.x - width, Top.y - (height/4)}},
+        {{Top.x + width + 2, Bottom.y}, {Top.x + (width/2) + 2, Bottom.y}},
+        {{Top.x + width + 2, Bottom.y}, {Top.x + width + 2, Bottom.y + (height/4)}},
+        {{Bottom.x - width, Bottom.y}, {Bottom.x - (width/2), Bottom.y}},
+        {{Bottom.x - width, Bottom.y}, {Bottom.x - width, Bottom.y + (height/4)}}
+    }
+    for _, line in ipairs(lines) do
+        dx9.DrawLine(line[1], line[2], box_color)
+    end
+    -- Distance
+    local dist_str = tostring(dist)
+    dx9.DrawString({Bottom.x - (dx9.CalcTextWidth(dist_str) / 2), Bottom.y}, box_color, dist_str)
+    -- Name
+    local name = dx9.GetName(target) or "Dummy"
+    dx9.DrawString({Top.x - (dx9.CalcTextWidth(name) / 2), Top.y - 20}, box_color, name)
+    -- Tracer
+    if tracerEnabled.Value then
+        local loc = {dx9.size().width / 2, dx9.size().height} -- bottom center
+        local mid_bottom = {Top.x + width + (((Bottom.x - width) - (Top.x + width)) / 2), Bottom.y}
+        dx9.DrawLine(loc, mid_bottom, box_color)
+    end
+end
+--// ESP Loop
+for _, npc in next, dx9.GetChildren(NPC_folder) do
+    if espEnabled.Value then
+        BoxESP({Target = npc})
+    end
+end
